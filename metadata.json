@@ -1,0 +1,6 @@
+{
+  "name": "CloudDrive",
+  "description": "A production-ready cloud file management workspace inspired by Google Drive with real file uploads, previews, sharing permissions, trash management, search, and storage analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

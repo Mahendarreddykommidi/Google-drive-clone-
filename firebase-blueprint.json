@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Private user account profile isolated per owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "storageQuotaBytes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "avatarUrl", "storageQuotaBytes", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Hierarchical folder node owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "parentFolderId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "color": { "type": "string", "maxLength": 32 },
+        "isStarred": { "type": "boolean" },
+        "isTrashed": { "type": "boolean" },
+        "isSpam": { "type": "boolean" },
+        "deletedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "parentFolderId", "name", "color", "isStarred", "isTrashed", "isSpam", "createdAt", "updatedAt"]
+    },
+    "FileRecord": {
+      "title": "FileRecord",
+      "description": "File metadata stored in Firestore; binaries live strictly in server object storage.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "fileType": { "type": "string", "maxLength": 32 },
+        "mimeType": { "type": "string", "maxLength": 160 },
+        "fileSize": { "type": "number" },
+        "storagePath": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "isStarred": { "type": "boolean" },
+        "isTrashed": { "type": "boolean" },
+        "isSpam": { "type": "boolean" },
+        "isShared": { "type": "boolean" },
+        "deletedAt": { "type": "string" },
+        "lastAccessedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "folderId", "name", "fileType", "mimeType", "fileSize", "storagePath", "description", "isStarred", "isTrashed", "isSpam", "isShared", "lastAccessedAt", "createdAt", "updatedAt"]
+    },
+    "FileShare": {
+      "title": "FileShare",
+      "description": "Explicit sharing permission grant for a file or folder.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "itemType": { "type": "string", "enum": ["file", "folder"] },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "itemFileType": { "type": "string", "maxLength": 32 },
+        "itemMimeType": { "type": "string", "maxLength": 160 },
+        "itemFileSize": { "type": "number" },
+        "storagePath": { "type": "string", "maxLength": 255 },
+        "sharedWithEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "sharedWithUserId": { "type": "string", "maxLength": 128 },
+        "permission": { "type": "string", "enum": ["viewer", "commenter", "editor"] },
+        "shareToken": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "accessMode": { "type": "string", "enum": ["restricted", "anyone"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "ownerEmail", "itemType", "itemId", "itemName", "itemFileType", "itemMimeType", "itemFileSize", "storagePath", "sharedWithEmail", "sharedWithUserId", "permission", "shareToken", "accessMode", "createdAt", "updatedAt"]
+    },
+    "ShareLink": {
+      "title": "ShareLink",
+      "description": "Publicly resolvable non-PII share link metadata keyed by unguessable shareToken.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "itemType": { "type": "string", "enum": ["file", "folder"] },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "fileType": { "type": "string", "maxLength": 32 },
+        "mimeType": { "type": "string", "maxLength": 160 },
+        "fileSize": { "type": "number" },
+        "storagePath": { "type": "string", "maxLength": 255 },
+        "permission": { "type": "string", "enum": ["viewer", "commenter", "editor"] },
+        "accessMode": { "type": "string", "enum": ["restricted", "anyone"] },
+        "isRevoked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "itemType", "itemId", "itemName", "fileType", "mimeType", "fileSize", "storagePath", "permission", "accessMode", "isRevoked", "createdAt", "updatedAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Audit log entry recording user file and folder actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileId": { "type": "string", "maxLength": 128 },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "action": { "type": "string", "enum": ["upload", "create_folder", "download", "rename", "move", "copy", "share", "permission_change", "star", "unstar", "trash", "restore", "delete_permanent", "spam", "preview"] },
+        "detail": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fileId", "itemName", "action", "detail", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification record for uploads, shares, and storage alerts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "isRead", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user workspace preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "defaultView": { "type": "string", "enum": ["grid", "list"] },
+        "compactDensity": { "type": "boolean" },
+        "emailNotifications": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "theme", "defaultView", "compactDensity", "emailNotifications", "updatedAt"]
+    },
+    "SeedState": {
+      "title": "SeedState",
+      "description": "Sentinel flag ensuring sample workspace data is seeded at most once per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "seeded", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Private user account profiles accessible only to the owning user."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "User folders for hierarchical file organization."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/FileRecord" },
+      "description": "File metadata referencing secure server-side object storage paths."
+    },
+    "/fileShares/{shareId}": {
+      "schema": { "$ref": "#/entities/FileShare" },
+      "description": "Explicit sharing grants with viewer/commenter/editor permissions."
+    },
+    "/shareLinks/{token}": {
+      "schema": { "$ref": "#/entities/ShareLink" },
+      "description": "Non-PII share link metadata resolved by unguessable token."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Audit activity timeline entries per user."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications for sharing and file actions."
+    },
+    "/settings/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Workspace preferences isolated per user."
+    },
+    "/seedState/{userId}": {
+      "schema": { "$ref": "#/entities/SeedState" },
+      "description": "One-time sample workspace seeding sentinel."
+    }
+  }
+}
