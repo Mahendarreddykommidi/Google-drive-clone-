@@ -3,8 +3,6 @@ import fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
 import path from 'path';
 import { get, put, del, head, copy, type BlobAccessType } from '@vercel/blob';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 
 export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB per file
 
@@ -67,8 +65,27 @@ function readProjectId(): string {
   return 'automatic-mantis-42bjt';
 }
 
-const adminApp = getApps().length ? getApp() : initializeApp({ projectId: readProjectId() });
-const adminAuth = getAuth(adminApp);
+const PROJECT_ID = readProjectId();
+const FIREBASE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let cachedCerts: { keys: Record<string, string>; expiresAt: number } | null = null;
+
+async function getFirebasePublicCerts(): Promise<Record<string, string>> {
+  if (cachedCerts && Date.now() < cachedCerts.expiresAt) {
+    return cachedCerts.keys;
+  }
+  const res = await fetch(FIREBASE_CERTS_URL);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Firebase public keys (${res.status}).`);
+  }
+  const keys = (await res.json()) as Record<string, string>;
+  const cacheControl = res.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const maxAgeMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 3600_000;
+  cachedCerts = { keys, expiresAt: Date.now() + Math.max(60_000, maxAgeMs) };
+  return keys;
+}
 
 export function getBlobAccess(): BlobAccessType {
   return process.env.BLOB_ACCESS === 'public' ? 'public' : 'private';
@@ -277,18 +294,73 @@ export function verifySignature(
   return crypto.timingSafeEqual(sigBuf, expBuf);
 }
 
+interface FirebaseJwtHeader {
+  alg?: string;
+  kid?: string;
+}
+
+interface FirebaseJwtPayload {
+  aud?: string;
+  iss?: string;
+  sub?: string;
+  exp?: number;
+  iat?: number;
+  auth_time?: number;
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+}
+
 export async function verifyBearerToken(req: VercelReq): Promise<AuthedUser | null> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) return null;
   const token = header.slice(7).trim();
-  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
+    const [encodedHeader, encodedPayload, encodedSig] = parts;
+    const jwtHeader = JSON.parse(
+      Buffer.from(encodedHeader, 'base64url').toString('utf8')
+    ) as FirebaseJwtHeader;
+    if (jwtHeader.alg !== 'RS256' || typeof jwtHeader.kid !== 'string' || !jwtHeader.kid) {
+      return null;
+    }
+
+    const certs = await getFirebasePublicCerts();
+    const cert = certs[jwtHeader.kid];
+    if (!cert) return null;
+
+    const signedData = Buffer.from(`${encodedHeader}.${encodedPayload}`, 'utf8');
+    const signature = Buffer.from(encodedSig, 'base64url');
+    const validSig = crypto.verify('RSA-SHA256', signedData, cert, signature);
+    if (!validSig) return null;
+
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8')
+    ) as FirebaseJwtPayload;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (
+      typeof payload.exp !== 'number' ||
+      payload.exp <= nowSec ||
+      typeof payload.iat !== 'number' ||
+      payload.iat > nowSec + 300 ||
+      (payload.auth_time !== undefined &&
+        (typeof payload.auth_time !== 'number' || payload.auth_time > nowSec + 300)) ||
+      payload.aud !== PROJECT_ID ||
+      payload.iss !== `https://securetoken.google.com/${PROJECT_ID}` ||
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      payload.sub.length > 128
+    ) {
+      return null;
+    }
+
     return {
-      uid: decoded.uid,
-      email: decoded.email,
-      emailVerified: decoded.email_verified,
-      name: decoded.name,
+      uid: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : undefined,
+      emailVerified: Boolean(payload.email_verified),
+      name: typeof payload.name === 'string' ? payload.name : undefined,
     };
   } catch {
     return null;
