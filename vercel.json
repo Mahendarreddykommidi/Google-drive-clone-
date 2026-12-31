@@ -4,5 +4,10 @@
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/files/seed-samples.ts": {
+      "includeFiles": "src/assets/images/**"
+    }
+  }
 }
